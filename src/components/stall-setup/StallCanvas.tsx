@@ -1,20 +1,51 @@
-import { useRef, useState } from 'react';
-import type { StallItem, StallItemType } from '@/types';
+import { useRef, useState, useMemo } from 'react';
+import type { StallItem, StallItemType, Product } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 
 interface Props {
   onAddItem: (item: Partial<StallItem>, type: StallItemType) => void;
 }
 
+function StockBadge({ stock }: { stock: number }) {
+  if (stock === 0) {
+    return (
+      <div className="absolute -top-2.5 -right-2.5 flex items-center gap-1 bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-lg z-20 border-2 border-white">
+        <div className="w-1.5 h-1.5 bg-white rounded-full" />
+        售罄
+      </div>
+    );
+  }
+
+  if (stock < 10) {
+    return (
+      <div className="absolute -top-2.5 -right-2.5 flex items-center gap-1 bg-orange-500 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-lg z-20 border-2 border-white">
+        <div className="w-1.5 h-1.5 bg-white rounded-full animate-pulse" />
+        {stock}
+      </div>
+    );
+  }
+
+  return (
+    <div className="absolute -top-1 -right-1 w-3.5 h-3.5 bg-green-500 rounded-full shadow-md z-20 border-2 border-white" />
+  );
+}
+
 export default function StallCanvas({ onAddItem }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null);
   const {
     stallItems,
+    products,
     selectedItemId,
     setSelectedItemId,
     updateStallItem,
     removeStallItem,
   } = useAppStore();
+
+  const productMap = useMemo(() => {
+    const map = new Map<string, Product>();
+    products.forEach((p) => map.set(p.id, p));
+    return map;
+  }, [products]);
 
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -83,6 +114,7 @@ export default function StallCanvas({ onAddItem }: Props) {
   const renderItem = (item: StallItem) => {
     const isSelected = selectedItemId === item.id;
     const isDragging = draggingId === item.id;
+    const product = item.productId ? productMap.get(item.productId) : undefined;
 
     const glowStyle =
       item.type === 'lightstrip'
@@ -116,11 +148,16 @@ export default function StallCanvas({ onAddItem }: Props) {
         }}
       >
         {item.type === 'product' && (
-          <div className="w-full h-full bg-white rounded-xl border-2 border-orange-200 flex flex-col items-center justify-center shadow-md hover:shadow-lg transition-shadow">
-            <span className="text-3xl">{item.emoji}</span>
-            {item.price !== undefined && (
-              <span className="text-xs font-bold text-orange-600 mt-1">¥{item.price}</span>
-            )}
+          <div className={`relative w-full h-full ${
+            product?.stock === 0 ? 'opacity-50' : ''
+          }`}>
+            <StockBadge stock={product?.stock ?? 0} />
+            <div className="w-full h-full bg-white rounded-xl border-2 border-orange-200 flex flex-col items-center justify-center shadow-md hover:shadow-lg transition-all">
+              <span className="text-3xl">{item.emoji}</span>
+              {item.price !== undefined && (
+                <span className="text-xs font-bold text-orange-600 mt-1">¥{item.price}</span>
+              )}
+            </div>
           </div>
         )}
 
